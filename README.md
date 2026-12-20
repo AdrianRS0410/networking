@@ -1,87 +1,80 @@
-# Enterprise Campus Network (Cisco Packet Tracer)
+# Networking Portfolio
 
-A simulated mid-sized company headquarters network built in Cisco Packet Tracer. The design uses a two-tier collapsed core with redundant Layer 3 gateways, dynamic routing, and department-level security policy.
+Hands-on networking labs by **Adrian Smith**, built to practice enterprise network design, routing, redundancy, and security. I hold the CompTIA A+ and Cisco CCNA certifications and am pursuing network engineering roles, with a long-term goal of Cloud Network Engineer.
 
-**Target skills:** enterprise network design, configuration, troubleshooting, redundancy, routing, and security (CCNA 200-301 topics).
+Each project has its own folder with a README, device configs, topology files, and test evidence.
 
-![Topology](topology/topology-diagram.png)
+## Projects
 
-## Technologies Implemented
+| Project | Tools | Summary |
+|---|---|---|
+| [Enterprise Campus Network](enterprise-campus-network/) | Cisco Packet Tracer | Collapsed-core campus network with HSRP load sharing, Rapid PVST+, LACP, OSPF, centralized DHCP, and inter-VLAN ACLs |
+
+More projects will be added here as I build them.
+
+---
+
+## Enterprise Campus Network
+
+A simulated mid-sized company headquarters: five VLANs, two multilayer core switches, three access switches, an edge router, and internal servers. The goal was a design that resembles a real small-to-medium enterprise rather than a basic classroom topology.
+
+![Topology](enterprise-campus-network/screenshots/enterprise-campuse-network-screenshot.png)
+
+### What it demonstrates
 
 | Area | Implementation |
 |---|---|
-| Switching | 5 VLANs, 802.1Q trunking, Rapid PVST+, LACP EtherChannel |
-| Gateway redundancy | HSRP with load sharing across CORE1 and CORE2 |
-| Routing | Inter-VLAN routing on multilayer switches, OSPF area 0 |
-| Services | Centralized DHCP on SERVER1 with relay (`ip helper-address`), DNS |
-| Security | Extended ACLs between departments, applied identically on both cores |
+| Switching | 5 VLANs, 802.1Q trunking, Rapid PVST+, LACP EtherChannel between cores, redundant access uplinks |
+| Gateway redundancy | HSRP with load sharing: CORE1 is active for VLANs 10, 30, 99 and CORE2 for VLANs 20, 40, with preemption |
+| STP and HSRP alignment | Root bridges match each VLAN's HSRP active gateway |
+| Routing | Inter-VLAN routing on the multilayer switches, OSPF area 0 between CORE1, CORE2, and EDGE1, passive interfaces on client VLANs |
+| Services | Centralized DHCP on SERVER1 with relay (`ip helper-address`) on both cores, DNS |
+| Security | Extended ACLs between departments, applied identically on both cores so policy survives a failover |
 | Planned | SSH-only management, port security, unused port shutdown |
 
-## Equipment
+### Network at a glance
 
-| Device | Qty | Hostname | Role |
-|---|---:|---|---|
-| Cisco 2911 | 1 | EDGE1 | Edge/WAN router |
-| Cisco 3560-24PS | 2 | CORE1, CORE2 | Collapsed core/distribution (Layer 3) |
-| Cisco 2960 | 3 | ACC1, ACC2, ACC3 | Access layer |
-| Server-PT | 2 | SERVER1, SERVER2 | Internal servers |
-| PCs | 6-8 | Various | End-user devices |
-
-## VLAN and Addressing Plan
-
-| VLAN | Name | Subnet | HSRP VIP | CORE1 SVI | CORE2 SVI | Active Gateway |
-|---|---|---|---|---|---|---|
-| 10 | ADMIN | 192.168.10.0/24 | .1 | .2 | .3 | CORE1 |
-| 20 | SALES | 192.168.20.0/24 | .1 | .2 | .3 | CORE2 |
-| 30 | IT | 192.168.30.0/24 | .1 | .2 | .3 | CORE1 |
-| 40 | SERVERS | 192.168.40.0/24 | .1 | .2 | .3 | CORE2 |
-| 99 | MANAGEMENT | 192.168.99.0/24 | .1 | .2 | .3 | CORE1 |
-
-### Routed Point-to-Point Links
-
-| Link | Subnet | EDGE1 | Core |
+| VLAN | Name | Subnet | Active gateway |
 |---|---|---|---|
-| EDGE1 to CORE1 | 10.0.0.0/30 | 10.0.0.1 | 10.0.0.2 |
-| EDGE1 to CORE2 | 10.0.0.4/30 | 10.0.0.5 | 10.0.0.6 |
+| 10 | ADMIN | 192.168.10.0/24 | CORE1 |
+| 20 | SALES | 192.168.20.0/24 | CORE2 |
+| 30 | IT | 192.168.30.0/24 | CORE1 |
+| 40 | SERVERS | 192.168.40.0/24 | CORE2 |
+| 99 | MANAGEMENT | 192.168.99.0/24 | CORE1 |
 
-OSPF router IDs: CORE1 `1.1.1.1`, CORE2 `2.2.2.2`, EDGE1 `3.3.3.3`.
+EDGE1 connects to each core over routed /30 links (10.0.0.0/30 and 10.0.0.4/30).
 
-## Project Phases
-
-| Phase | Description | Status |
-|---|---|---|
-| 1 | Network design and addressing plan | Complete |
-| 2 | VLANs and Layer 2 configuration | Complete |
-| 3 | Inter-VLAN routing and HSRP | Complete |
-| 4 | Spanning tree and EtherChannel | Complete |
-| 5 | OSPF | TODO: mark verified after neighbor and route checks |
-| 6 | DHCP and ACLs | TODO: mark complete after the verification matrix passes |
-| 7 | SSH, port security, unused ports | Planned |
-
-## Security Policy Summary
+### Security policy
 
 | Source | Policy |
 |---|---|
-| IT (30) | Full access, no ACL |
-| Admin (10) | Servers and external allowed. Blocked from IT, Sales, Management |
-| Sales (20) | Servers and external allowed. Blocked from IT, Admin, Management |
+| IT | Full access, no ACL |
+| Admin | Servers and external networks allowed. Blocked from IT, Sales, and Management |
+| Sales | Servers and external networks allowed. Blocked from IT, Admin, and Management |
 
-ACLs are applied identically on both multilayer switches so security policy is preserved during HSRP failover. See [docs/design-decisions.md](docs/design-decisions.md) for the reasoning and trade-offs.
+### Design decisions and lessons learned
 
-## Verification Evidence
+- **Collapsed core:** a separate core layer adds cost without benefit for a single-site network.
+- **OSPF method:** the Packet Tracer 3560 IOS does not support interface-level `ip ospf 1 area 0`, so the cores use `network` statements.
+- **ACL placement:** ACLs sit inbound on each client SVI on both cores, because HSRP gateway ownership moves during a failover.
+- **Trade-off:** the demo ACLs permit everything not explicitly denied. A production network would use an allow-list with logging and a stateful firewall.
 
-Test results and screenshots are in [docs/verification-and-testing.md](docs/verification-and-testing.md) and the `screenshots/` folder.
+Full reasoning is in [design decisions](enterprise-campus-network/docs/design-decisions.md). Test results are in [verification and testing](enterprise-campus-network/docs/verification-and-testing.md).
 
-## Repository Layout
+### Files
 
 ```
-topology/      Packet Tracer file and diagram
-configs/       Running configs per device (saved after each phase)
-docs/          Design decisions and test results
-screenshots/   Command output evidence
+enterprise-campus-network/
+├── configs/        Startup configs for each device
+├── docs/           Design decisions, addressing plan, test results
+├── screenshots/    Topology and command output evidence
+└── topology/       Packet Tracer file
 ```
 
-## Lessons Learned
+---
 
-- **Interface-level OSPF is not available on the Packet Tracer 3560 IOS.** The `ip ospf <pid> area <id>` command was unavailable on the switches, so OSPF uses `network` statements. (Confirm this matches what you observed, and edit if not.)
-- **ACL troubleshooting:** TODO add the root cause you found when the Sales-to-IT ping succeeded.
+## About me
+
+I am completing an Associate's degree in Information Technology with a networking focus at Ranken Technical College, with plans to continue into a Bachelor's in Management Information Systems. My experience includes an IT internship at Safety National and an Operations Technician role at TierPoint. My interests are cloud networking, zero-trust security, and automation.
+
+Contact: [rsmith.adrian@gmail.com](mailto:rsmith.adrian@gmail.com)
